@@ -21,3 +21,16 @@
 \setlength{\tabcolsep}{4pt}
 \usepackage{float}
 \floatplacement{figure}{tbp}
+
+% Table of contents under the abstract (\compacttoc in report.md): top-level sections only, in two
+% columns under a run-in heading, so it fits on the title page without moving the main text.
+\usepackage{multicol}
+\setcounter{tocdepth}{1}
+\makeatletter
+\patchcmd{\l@section}{\addvspace{1.0em \@plus\p@}}{\addvspace{0.2em}}{}{}
+\patchcmd{\l@section}{\rightskip \@pnumwidth}{\rightskip \@pnumwidth \@plus 1fil}{}{}  % wrapped titles ragged right
+\patchcmd{\l@section}{\hfil}{\hfill}{}{}  % page numbers still flush right
+\newcommand{\compacttoc}{%
+  \par\noindent{\bfseries Contents}\par\setlength{\multicolsep}{3pt}%
+  \begin{multicols}{2}\small\@starttoc{toc}\end{multicols}}
+\makeatother
