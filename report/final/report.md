@@ -47,6 +47,8 @@ csl: ieee.csl
 link-citations: true
 ---
 
+\compacttoc
+
 # Introduction {#sec:intro}
 
 Applications built on large language models (LLMs) increasingly place text in the model's
