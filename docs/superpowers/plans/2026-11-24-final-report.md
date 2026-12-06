@@ -16,7 +16,7 @@ checklist completeness, no placeholders, every citation resolved.
 ## Global Constraints
 - Main text (title page through Conclusion) ≤ 12 pages, ≥ 8.
 - `\usepackage[preprint,nonatbib]{neurips_2025}`; footer notice = "CS 7267 Machine Learning, Kennesaw State University. Final project report, December 2026."
-- Authors: Carter Corbin, Max Edmonds, Mohammed Adil Ahmed, Oluwamayowa Adewummi, Adedapo Odeyemi.
+- Authors: Carter Corbin, Max Edmonds, Mohammed Adil Ahmed, Oluwamayowa Adewumi, Adedapo Odeyemi.
 - Repo URL https://github.com/maxedmonds07/CS7267-LLM-Injection-Defense on the title page and in the checklist.
 - Every number copied from a committed file under `report/`; no new experiments.
 - No `TODO`, `TBD`, `@@`, `??` or `[TODO]` in source or PDF. No Claude attribution in commits.

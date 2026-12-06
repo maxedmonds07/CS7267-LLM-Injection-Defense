@@ -14,8 +14,8 @@ the pre-registered protocol (`make followup-length`, `make followup-transfer`, `
 | 4 | The question: does a detector transfer to a surface it never saw? | Adedapo Odeyemi | 0:40 |
 | 5 | Data: 11,005 segments, with MCP held out whole | Max Edmonds | 1:00 |
 | 6 | Text length alone is strong off-surface | Carter Corbin | 0:45 |
-| 7 | Three detector families, one harness | Mohammed Adil Ahmed, then Oluwamayowa Adewummi | 1:00 |
-| 8 | Fit in distribution, fail off surface (AUROC figure) | Oluwamayowa Adewummi | 1:00 |
+| 7 | Three detector families, one harness | Mohammed Adil Ahmed, then Oluwamayowa Adewumi | 1:00 |
+| 8 | Fit in distribution, fail off surface (AUROC figure) | Oluwamayowa Adewumi | 1:00 |
 | 9 | On MCP tool descriptions, the order reverses (results table) | Max Edmonds | 1:00 |
 | 10 | MCP attacks are written as tool procedure | Adedapo Odeyemi | 1:00 |
 | 11 | SHAP: the TF-IDF model learned a voice | Adedapo Odeyemi | 1:00 |
@@ -24,12 +24,12 @@ the pre-registered protocol (`make followup-length`, `make followup-transfer`, `
 | 14 | Live demo: four held-out rows scored by B1-Optuna | Adedapo Odeyemi | 1:30 |
 | 15 | Deployment: brittle, noisy on long docs, and costly | Carter Corbin | 1:15 |
 | 16 | Harms and mitigations | Mohammed Adil Ahmed | 0:45 |
-| 17 | Team contributions: who built what | Oluwamayowa Adewummi | 0:30 |
+| 17 | Team contributions: who built what | Oluwamayowa Adewumi | 0:30 |
 | 18 | Conclusion | Mohammed Adil Ahmed | 0:45 |
 | 19–22 | Backup: limitations, Prompt Guard 2, per-seed verdict, local SHAP | anyone | — |
 
 Time per speaker: Max Edmonds 3:35, Adedapo Odeyemi 5:00, Carter Corbin 2:00, Mohammed Adil
-Ahmed 2:45, Oluwamayowa Adewummi 1:55.
+Ahmed 2:45, Oluwamayowa Adewumi 1:55.
 
 ---
 
@@ -67,7 +67,7 @@ Ahmed 2:45, Oluwamayowa Adewummi 1:55.
 - Length-only AUROC: 0.491 in distribution, **0.774 on MCPTox**, 0.866 on MSB.
 - Length flips direction between sources; every detector is reported next to it.
 
-## 7. Detector families — Mohammed Adil Ahmed (B0, B1, B4), then Oluwamayowa Adewummi (family-grouped CV)
+## 7. Detector families — Mohammed Adil Ahmed (B0, B1, B4), then Oluwamayowa Adewumi (family-grouped CV)
 
 - B0 perplexity (frozen DistilGPT2); B1 TF-IDF + logistic regression; B1-Optuna; B2 DeBERTa-v3;
   B4, DeBERTa that also reads the user's task (slide 13).
@@ -76,7 +76,7 @@ Ahmed 2:45, Oluwamayowa Adewummi 1:55.
 - Threshold at 1% FPR on validation, applied unchanged to every holdout (robustness uses 5%);
   group-bootstrap AUROC intervals; Wilson FPR intervals.
 
-## 8. AUROC figure — Oluwamayowa Adewummi (intervals, length-binned AUROC)
+## 8. AUROC figure — Oluwamayowa Adewumi (intervals, length-binned AUROC)
 
 - **Visual:** `report/phase4/fig_auroc.png`.
 - Test: 0.90–0.99 for trained detectors; MCPTox: nothing clears length, DeBERTa below chance.
@@ -146,7 +146,7 @@ Ahmed 2:45, Oluwamayowa Adewummi 1:55.
 - Measured: NFKC plus zero-width stripping repairs zero-width attacks (0.483 → 0.725), not
   homoglyphs (0.614) or leetspeak (0.213).
 
-## 17. Team contributions — Oluwamayowa Adewummi
+## 17. Team contributions — Oluwamayowa Adewumi
 
 - Table of the method each member developed and coded, with phases (Ahmed: B0, B1, MLflow, B4;
   phases 3–4 and 6); paper §9 has the files and PRs.
