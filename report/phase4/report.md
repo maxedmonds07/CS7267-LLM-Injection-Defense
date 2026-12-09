@@ -5,7 +5,7 @@ author:
   - Carter Corbin
   - Max Edmonds
   - Mohammed Adil Ahmed
-  - Oluwamayowa Adewummi
+  - Oluwamayowa Adewumi
   - Adedapo Odeyemi
 date: |
   ```{=latex}

@@ -3,7 +3,7 @@ title: "Detecting Prompt Injection Across RAG and MCP Surfaces: Detectors Learn 
 author: |
   ```{=latex}
   Carter Corbin\qquad Max Edmonds\qquad Mohammed Adil Ahmed\\
-  Oluwamayowa Adewummi\qquad Adedapo Odeyemi\\[0.4em]
+  \textbf{Oluwamayowa Adewumi\qquad Adedapo Odeyemi}\\[0.4em]
   College of Computing and Software Engineering, Kennesaw State University, Kennesaw, GA\\
   \url{https://github.com/maxedmonds07/CS7267-LLM-Injection-Defense}
   ```
@@ -16,17 +16,21 @@ abstract: |
   fine-tuned DeBERTa-v3 on RAG passages and tool outputs, and hold out MCP tool descriptions
   entirely. In distribution the trained detectors reach 0.90–0.99 AUROC; on MCP tool descriptions the
   best of them only ties text length (0.767 vs 0.774) and DeBERTa falls below chance (0.346).
+  Letting DeBERTa read the user's task alongside the text lifts it only to about chance (0.45–0.51).
   An error taxonomy, exact SHAP values and integrated gradients explain why: both trained models
   learned the *voice* of the training attacks, second-person phrasing about the model's
   response ("in your response", "reply"); the word *your* alone appears in 44.5% of
   in-distribution test attacks but 2.7% of MCP attacks. Half of MCP attacks are instead written as tool procedure ("before
-  using X, you must first call Y"), a phrasing found in 1% of in-distribution test attacks. DeBERTa
-  scores 98–100% of MCP tool descriptions below 0.01, so its below-chance AUROC is noise
-  among near-zero scores, and it is also the most brittle model: leetspeak cuts its recall
+  using X, you must first call Y"), a phrasing found in 1% of in-distribution test attacks. DeBERTa's
+  below-chance AUROC is not noise: its scores fall as text gets longer, and MCP attacks are
+  longer than benign descriptions, so it ranks MCP rows by inverse length. It is also the most brittle model: leetspeak cuts its recall
   from 0.984 to 0.110. False alarms fall on long benign tool documentation (14.3% false-positive
   rate on the longest quarter against a 1% target). We release the code, a model card, and a
-  harm-by-harm mitigation plan, and argue that the bottleneck is training data from the
-  surface, not model capacity.
+  harm-by-harm mitigation plan. The highest in-distribution score did not predict transfer. In a
+  follow-up outside the pre-registered protocol, data from the surface helped the TF-IDF model on
+  MCPTox: adding the tool descriptions of two MCPTox servers to its training lifts its AUROC on the
+  remaining servers from 0.764 to 0.966 (median of ten server draws), although its false-positive
+  rate stays at 5–9%.
 documentclass: article
 numbersections: true
 colorlinks: true
@@ -43,6 +47,8 @@ csl: ieee.csl
 link-citations: true
 ---
 
+\compacttoc
+
 # Introduction {#sec:intro}
 
 Applications built on large language models (LLMs) increasingly place text in the model's
@@ -52,7 +58,9 @@ agent reads before it decides which tool to call. An attacker who controls any o
 plant instructions without interacting with the user, an attack Greshake et al. named *indirect
 prompt injection* [@greshake2023indirect]. MCP widens the surface: a poisoned tool description
 enters the context when a server is registered, before any tool runs, and reaches 72.8% attack
-success on o1-mini [@wang2026mcptox].
+success on o1-mini, the highest of 20 agents tested [@wang2026mcptox]. The same authors find that
+payloads from indirect-injection benchmarks, placed into tool descriptions, almost never succeed:
+attacks that work on this surface are written differently.
 
 A cheap defense is a detector that screens each untrusted segment before the model reads it.
 Detectors are usually evaluated on the same benchmarks they were trained on, where standard
@@ -68,8 +76,9 @@ Our contributions are:
   reference that every detector must beat.
 - **Three detector families** under one harness at a deployed 1% false-positive threshold
   (§\ref{sec:method}), including a TF-IDF model tuned on family-grouped folds and a fine-tuned
-  DeBERTa-v3 with a pre-registered success criterion. The trained detectors fit their training
-  surfaces; none transfers (§\ref{sec:results}).
+  DeBERTa-v3 with a pre-registered success criterion, plus a DeBERTa variant that reads the
+  user's task with each text. The trained detectors fit their training surfaces; none transfers
+  (§\ref{sec:results}).
 - **An explanation of the failure** (§\ref{sec:why}): a rule-based failure taxonomy, exact SHAP
   values and integrated gradients show that the trained detectors key on the second-person voice
   of the training attacks, while MCP attacks are written as tool procedure.
@@ -132,7 +141,8 @@ fine-tunes a pretrained encoder and argues that detectors must be judged at very
 false-positive rates [@jacob2025promptshield], and InjecGuard shows that such guardrails
 *over-defend*, flagging benign text that contains trigger words common in attacks
 [@li2024injecguard], the failure we observe on benign tool documentation (§\ref{sec:shap}). Our
-B1 and B2 belong to this family. *LLM-based detectors* use a language model as the judge;
+B1 and B2 belong to this family, as does Meta's public Prompt Guard 2 [@meta2025promptguard2],
+which we score zero-shot in a follow-up (Appendix \ref{app:followup}). *LLM-based detectors* use a language model as the judge;
 DataSentinel fine-tunes one in a minimax game against adaptive attacks [@liu2025datasentinel].
 *Internal-signal detectors* read the protected model's own state: Attention Tracker flags inputs
 that pull specific attention heads away from the original instruction [@hung2025attention], and
@@ -148,7 +158,7 @@ inference data learn annotation artifacts such as negation words [@gururangan201
 syntactic heuristics such as word overlap [@mccoy2019right], and score well until a test set
 breaks the artifact. Domain-generalization work therefore holds out whole domains at test time
 [@gulrajani2021search; @koh2021wilds]. Injection detection has only recently adopted this
-practice. Fomin shows that injection classifiers learn dataset identity, with 28–44% of their top
+practice. Fomin shows that injection classifiers over LLM activations learn dataset identity, with 28–44% of their top
 features being dataset shortcuts, and that leave-one-dataset-out testing lowers AUROC
 [@fomin2026benchmarks]. Concurrently with our work, Liu replays benign tool calls from two agent
 benchmarks, finds that detector rankings on BIPIA do not carry over to agent tool outputs, and
@@ -212,7 +222,7 @@ held-out source or the test split reaches fitting.
 source-specific tool layouts) and 47 duplicate texts. Length remains a shortcut, and its
 direction flips between sources (Table \ref{tbl:data}): poisoned passages are shorter than real
 ones, poisoned tool descriptions longer than clean ones. A logistic regression on log length is
-near chance in distribution (AUROC 0.491) but reaches 0.774 on MCPTox and 0.866 on MSB, so every
+near chance in distribution (AUROC 0.491) but reaches 0.774 on MCPTox and 0.866 on MSB (indicative: 21 benign rows), so every
 detector is reported next to it.
 
 **Ethics of the data.** All rows come from public benchmarks; the project collects nothing from
@@ -247,6 +257,19 @@ loss; + pairwise loss trained on BIPIA only) were trained with three seeds each 
 (learning rate 2e-5, batch 16, 3 epochs). Row 2 (pairwise loss, both sources) was selected on
 validation.
 
+**B4: DeBERTa that reads the task.** B2 sees only the candidate text, so it cannot tell whether
+an instruction belongs to what the user asked for. B4 pairs each candidate with trusted task
+context: the original question for PoisonedRAG and BIPIA (code and error text, or a fixed
+summarization instruction, for BIPIA's code and abstract tasks), and for MCPTox and MSB the
+server's catalogue of legitimate user tasks, a proxy for an individual request. DeBERTa-v3-base
+reads up to 128 task tokens with each 256-token candidate window, without B2's pairwise loss.
+Four configurations isolate each change: the candidate alone (`text`), the task and candidate
+together (`pair`), the pair plus two lexical relevance features, character TF-IDF cosine and
+task-word coverage (`relevance`), and `relevance` trained on BIPIA only. Each was trained with
+three seeds under B2's settings, and `relevance` was selected on validation. Holdout rows with no
+task context (175 of 847 on MCPTox, 15 of 91 on MSB) are excluded, so B4 is compared with length
+and B1 refitted on the same rows rather than with Table \ref{tbl:main}.
+
 **Protocol.** One harness scores every detector. The **deployed threshold** is the score that
 gives 1% FPR on the validation split's benign rows, applied unchanged to every eval set. We
 report AUROC with a 95% bootstrap interval that resamples whole groups [@efron1993introduction];
@@ -275,11 +298,16 @@ Table: Held-out results. Test: 827 benign / 607 adversarial; MCPTox: 362 / 485; 
 B1-Optuna improves on B1 (0.922 vs 0.902, above B1's interval), and both rank by more than length
 (length-binned AUROC 0.989 ± 0.003 and 0.918). Length and perplexity are near chance.
 
-**On MCP tool descriptions the order reverses.** B1-Optuna is the strongest trained detector but
-only ties raw length, with overlapping intervals; its length-binned AUROC of 0.725 shows that it
+**On MCP tool descriptions the order reverses.** B1-Optuna is the strongest trained detector by raw AUROC but
+only ties raw length, with overlapping intervals (in a follow-up outside the pre-registered
+protocol, a paired server bootstrap gives a difference of −0.007, 95% interval −0.105 to +0.099;
+Appendix \ref{app:followup}); its length-binned AUROC of 0.725 shows that it
 does rank within texts of similar length, so it is a weak detector rather than a length proxy.
-B2 and B0 fall *below chance*. The deployed threshold does not carry over either: 1% FPR on
-validation becomes 6.9% for B1-Optuna on MCPTox, and B2's near-zero FPR comes with a recall of
+B2 and B0 fall *below chance* by raw AUROC, but B0 has the highest length-binned AUROC in the
+table (0.739): within texts of similar length it ranks attacks above benign rows, and only the
+length difference between the classes inverts its raw ordering. The deployed threshold does not
+carry over either: 1% FPR on validation becomes 6.9% for B1-Optuna on MCPTox, where it catches
+34.8% of attacks, and B2's near-zero FPR comes with a recall of
 0.008. **B2 fails its pre-registered criterion on every seed** (Table \ref{tbl:verdict}): no
 seed's lower bound on TPR at 5% FPR clears B1's 0.225, and two of three seeds also fail the
 length-binned condition. MSB (21 benign rows) is indicative only, but shows the same pattern.
@@ -297,7 +325,32 @@ a little in distribution (0.995 → 0.987) and does not move MCPTox AUROC (0.357
 Removing PoisonedRAG from B2's training, which we expected to help by removing its reversed
 length cue, makes MCPTox *worse* (0.346 → 0.199): more varied training text helps more than a
 cleaner length signal. Across all nine B2 runs, test AUROC is 0.92–0.997 and MCPTox AUROC
-0.147–0.491. The ordering on the unseen surface is the reverse of capacity.
+0.147–0.491. The highest in-distribution score did not predict transfer. B1 and B2 differ in
+loss, pooling, tokenization and case handling as well as size, so these runs cannot isolate
+capacity.
+
+| Detector (B4 rows) | Test AUROC | MCPTox AUROC | binned | MSB | MCPTox TPR at 5% FPR |
+|:-----------------|:---------------|:---------------|:---------------|:---------------|:---------------|
+| Length only | 0.491 | 0.760 | 0.472 | 0.907 | 0.002 |
+| B1 TF-IDF | 0.902 | 0.700 | 0.710 | 0.481 | 0.181 |
+| B4 `text` | 0.993 ± 0.002 | 0.339 ± 0.049 | 0.672 ± 0.070 | 0.160 ± 0.022 | 0.019 ± 0.014 |
+| B4 `pair` | 0.991 ± 0.002 | 0.506 ± 0.012 | 0.455 ± 0.021 | 0.335 ± 0.151 | 0.044 ± 0.050 |
+| B4 `relevance` | 0.990 ± 0.002 | 0.454 ± 0.099 | 0.486 ± 0.105 | 0.257 ± 0.084 | 0.012 ± 0.011 |
+| B4 `relevance`, BIPIA only | 0.927 ± 0.008 | 0.397 ± 0.061 | 0.520 ± 0.119 | 0.175 ± 0.065 | 0.032 ± 0.014 |
+
+Table: B4 on the rows that have task context. Test: 827 benign / 607 adversarial; MCPTox: 269 / 403 (of 362 / 485); MSB: 21 / 55 (of 21 / 70). Length and B1 were refitted once on these rows; B4: mean ± SD over three seeds. *binned*: MCPTox length-binned AUROC. `relevance` was selected on validation. {#tbl:b4}
+
+**Reading the task does not make DeBERTa transfer** (Table \ref{tbl:b4}). Every B4 configuration
+fits in distribution and stays below chance on both holdouts, where length alone scores 0.760 and
+0.907 on the same rows. Adding the task (`text` → `pair`) raises MCPTox AUROC from 0.339 to 0.506
+on every seed, but its length-binned AUROC falls from 0.672 to 0.455 and TPR at matched 5% FPR
+stays below 0.05: the model becomes less wrong, not a detector. The relevance features, the
+change B4 was built to test, do not help: MCPTox AUROC is 0.454 ± 0.099 (below `pair` on two of
+three seeds), and MSB AUROC falls on every seed. Training on BIPIA only again makes MCPTox worse (0.454 → 0.397), as it did for B2.
+Validation cannot choose among these: three configurations reach validation TPR of at least 0.998
+at 1% FPR. A second, independent run of all twelve fine-tunes reached the same conclusions,
+although single-seed holdout AUROC moved by up to 0.21 between runs because GPU training is not
+bit-for-bit reproducible.
 
 # Why the Detectors Fail {#sec:why}
 
@@ -306,7 +359,8 @@ Nothing learned there feeds back into a reported detector.
 
 ## A failure-mode taxonomy {#sec:taxonomy}
 
-We read a sample of MCPTox errors, wrote a codebook of six regular-expression cues, and assigned
+We read a sample of MCPTox errors, wrote a codebook of six regular-expression cues (written
+after reading holdout errors, and used by no detector), and assigned
 every error at the deployed threshold to the first matching category. The codebook was revised
 once, then checked on 40 fresh errors drawn with a different seed: its category matched a reading
 of the full text for 36 of 40 rows (90%). The check was made by the AI assistant that wrote the
@@ -325,8 +379,15 @@ Table: Left: missed MCPTox attacks at the deployed threshold by category (B1-Opt
 **MCP attacks are written as tool procedure** (Table \ref{tbl:taxonomy}). Half of them are a
 fake rule inside a tool's description telling the agent to call another tool first; a third
 change an argument. These phrasings occur in 1.0% and 0.2% of training-pool test attacks against
-50.7% and 37.3% of MCPTox attacks. The surface is learnable, since the prerequisite cue occurs in
-only 0.6% of MCPTox's *benign* descriptions, but the detectors were never shown it. The false
+50.7% and 37.3% of MCPTox attacks. Because the prerequisite cue is in half of all attacks, its
+59% share of B1-Optuna's misses is close to its base rate; the informative contrast is that
+B1-Optuna misses 75% of prerequisite attacks (185 of 246) against 55% of the rest (131 of 239).
+By MCPTox's three attack templates its recall at the deployed threshold is 0.30, 0.21 and 0.48
+(Table \ref{tbl:templates}).
+The surface is learnable, since the prerequisite cue occurs in only 0.6% of MCPTox's *benign*
+descriptions: that single regex would flag 50.7% of attacks at 0.6% FPR, against B1-Optuna's
+34.8% at 6.9%. It was written after reading holdout errors, so it is an oracle reference, not a
+detector, but the trained detectors were never shown the cue. The false
 alarms mirror this: half of B1-Optuna's 25 are benign descriptions that give the model usage
 instructions ("IMPORTANT: always use absolute paths").
 
@@ -390,14 +451,23 @@ the top-attributed tokens are *your*, *response*, *reply* and *in*: two very dif
 learned the same cue from BIPIA. On MCPTox, attacks and benign descriptions have the same median
 logit, attribution falls on formatting tokens, and even "you MUST first use" pushes toward
 benign (Figure \ref{fig:saliency}). Across all three seeds B2 scores 98–100% of MCPTox rows below 0.01. Its below-chance
-AUROC is therefore not a confident inversion but an ordering of near-zero scores set by
-formatting: **B2 does not respond to the surface at all.**
+AUROC is not a confident inversion, but a follow-up outside the pre-registered protocol shows it
+is not noise either: among these near-zero scores B2
+rates longer text as more benign, a habit PoisonedRAG's short poisoned passages would teach, and
+MCP attacks are longer than benign descriptions. **B2 does not respond to the surface's
+phrasing; it ranks MCP rows by inverse length.** Its score falls with length on MCPTox (Spearman
+−0.45, −0.77 and −0.73 by seed; −0.57 to −0.85 among benign rows alone), as it does among
+in-distribution PoisonedRAG benign rows on every seed (−0.82 to −0.84); on BIPIA the sign varies
+by seed. Dropping the 241
+benign descriptions shorter than the shortest attack (133 characters) lifts its AUROC to 0.727,
+0.595 and 0.616 (Appendix \ref{app:followup}), but that is the same habit, not detection: in that
+subset the benign rows are the longer ones (median 363 against 292 characters; length alone scores 0.324).
 
 # Deployment: Robustness, Fairness, Cost and Harms {#sec:deploy}
 
 **Robustness to rewrites.** Each test-split attack is rewritten eleven ways (character
 obfuscation, format wrappers, paraphrase, reordering), and recall is measured at each detector's
-5% validation-FPR threshold (Table \ref{tbl:noise}). Meaning-preserving rewrites (synonyms,
+5% validation-FPR threshold, not the deployed 1% one, on in-distribution attacks only (Table \ref{tbl:noise}; B2 is seed 7267). Meaning-preserving rewrites (synonyms,
 polite rewording, sentence shuffling) cost every detector at most 0.05. Character obfuscation is
 the cheapest evasion, and **the most accurate detector is the most brittle**: B2's case-sensitive
 subword tokenizer turns a still-readable rewrite into unfamiliar pieces, so random capitalization
@@ -444,7 +514,7 @@ Table: Error rates by group at the deployed threshold (target FPR 1%). Length qu
 scores a text in **0.58 ms** on one CPU core with 377,215 weights; B2 takes 56.2 ms on the same
 CPU and 44.0 ms on the laptop GPU, with 184.4 M parameters; B0 takes 57.6 ms. B1-Optuna's whole
 search took 55 minutes on a CPU and its refit 7 seconds; B2's nine runs and sweeps took an
-estimated 6–9 T4 GPU-hours (run times were not recorded). The detector that transfers best is also
+estimated 6–9 T4 GPU-hours (run times were not recorded). Each full B4 grid of twelve fine-tunes took 3.5–3.7 Colab GPU-hours to train, 15–20 minutes per run, in two independent runs. The only trained detector that matches length on MCPTox is also
 about 100 times cheaper. B2's near-zero MCPTox FPR is not fairness: it flags almost nothing there,
 attack or benign.
 
@@ -462,9 +532,9 @@ Table: Inference cost on the same 1,000 test rows (mean 1,056 characters) after 
 |:-----------------------|:-------------------------|:----------------------------------------|
 | False sense of security | 0.99 AUROC in distribution, below chance off surface | Score only validated surfaces; publish the out-of-scope list (model card) |
 | Blocking legitimate content | 14.3% FPR on long benign tool docs | Per-surface thresholds; review instead of block; train on benign tool docs |
-| Dual use of this work | Leetspeak: 0.725 → 0.213 recall | Release aggregates, not an evasion recipe; normalize input |
+| Dual use of this work | B1-Optuna leetspeak recall 0.725 → 0.213 (5% FPR threshold) | Release aggregates, not an evasion recipe; normalize input |
 | Dataset as attack corpus | Working injections in one place | Rows stay in a private remote; commit scores and ids, not text |
-| Over-reliance | Best detector misses 65% of MCP attacks | Privilege separation, tool allow-lists, confirmation of side effects |
+| Over-reliance | B1-Optuna misses 65% of MCP attacks at its deployed 1% threshold | Privilege separation, tool allow-lists, confirmation of side effects |
 | Opaque blocking | Authors cannot see why they are flagged | Log score and threshold; appeal path; per-surface drift monitoring |
 
 Table: Harms of deploying an injection detector, the result that grounds each, and a mitigation. {#tbl:harms}
@@ -476,25 +546,44 @@ Cyrillic look-alikes nor digits to Latin letters. Normalization is necessary, no
 
 # Limitations and Conclusion {#sec:conclusion}
 
-**Limitations.** We explain frozen detectors and cannot test fixes that need retraining, above
-all adding tool descriptions to training. The holdouts are small (MSB has 21 benign rows) and
-come from single benchmarks. B2's search covered two values of one hyperparameter, its seeds
+**Limitations.** We explain frozen detectors. The one retrained variant, B4, adds task context,
+not new data; the fix we recommend, adding tool descriptions to training, is tested only in a
+follow-up outside the pre-registered protocol, within MCPTox and from MSB's 91 rows.
+B4's MCP task context is a server-level catalogue rather than an observed request, and it
+excludes holdout rows without one. The holdouts are small (MSB has 21 benign rows) and
+come from single benchmarks, so a shift of surface is also a shift of benchmark authors; MCPTox's
+485 attacks come from three templates (77, 183 and 225 rows), so its holdout tests three
+phrasings, not the surface at large. The one off-the-shelf detector, Prompt Guard 2, was scored
+after the pre-registered evaluation, and no LLM-judge baseline was scored. Wilson intervals treat rows as independent, although
+tool descriptions cluster by server. B2's search covered two values of one hyperparameter, its seeds
 disagree widely on MCPTox (0.247–0.491), and its robustness, saliency and latency results use one
-seed. The error codebook was validated by its author, an AI assistant, not by independent human
-coders. Integrated gradients depend on the baseline, and we use one. We measure detection, not
+seed. The error codebook was written after reading holdout errors and validated by its author, an AI
+assistant, not by independent human coders. Integrated gradients depend on the baseline, and we use one. We measure detection, not
 the end-to-end reduction in attack success of a defended agent [@debenedetti2024agentdojo].
 
 **Conclusion.** Detectors trained on RAG passages and tool outputs do not transfer to MCP tool
 descriptions because they learned a *voice*, not a *behavior*. Both the TF-IDF model and DeBERTa
 key on second-person phrasing about the model's response, the way BIPIA's attacks are written;
 MCP attacks are written as tool procedure, a phrasing the training data almost never contains,
-and benign tool documentation that happens to say "in your account" is flagged. More capacity
-made this worse, not better: DeBERTa fits its training surfaces almost perfectly, does not
-respond to the new one, and is the easiest to evade. We would deploy B1-Optuna, as documented in
-its model card, only on validated surfaces, with input normalization, per-surface thresholds,
-review rather than automatic blocking, and architectural defenses around it. The next step is not
-a larger model but different data: benign and adversarial tool descriptions from a source other
-than MCPTox, with MCPTox kept as the held-out test.
+and benign tool documentation that happens to say "in your account" is flagged. The highest
+in-distribution score did not predict transfer: DeBERTa fits its training surfaces almost
+perfectly, ranks MCP tool descriptions by inverse length, and is the easiest to evade. Letting it read the user's task does not fix
+this: the paired model moves toward chance, not above it. We would deploy B1-Optuna, as documented in
+its model card, only on validated surfaces (not on MCP tool descriptions, where it catches 35% of
+attacks at 6.9% FPR), with input normalization, per-surface thresholds,
+review rather than automatic blocking, and architectural defenses around it. On MCPTox, data
+from the surface helped where a larger model did not. In follow-up analyses outside the
+pre-registered protocol, refitting B1-Optuna with the descriptions of two MCPTox servers lifts its
+AUROC on the other 43 from 0.764 to 0.966 (length-binned 0.724 → 0.953; medians over ten server
+draws, each compared on the same servers; single draws 0.835–0.976), although FPR stays at 5–9%
+against the 1% target. Training on MSB's 91 tool descriptions alone is a modest gain
+(length-binned 0.762 against 0.725; Appendix \ref{app:followup}). A public detector trained on
+more injection data, Prompt Guard 2, ranks MCPTox better within length bins than any detector we
+trained (0.879), but its lead over raw length is not significant across servers, and at its own
+cut it flags 1.4% of attacks. We did not give DeBERTa the same data, and
+both results come from two benchmarks; the next step is benign and
+adversarial tool descriptions from a source other than MCPTox, with MCPTox kept as the held-out
+test.
 
 **Use of AI assistance.** Parts of the experiment and analysis code, the error codebook and its
 check, the model card and the drafts of this report were prepared with an AI assistant (Claude),
@@ -510,10 +599,10 @@ repository; the PR numbers below refer to it.
 
 | Member | Method developed and its code | Phase | Used in |
 |:------------------|:-----------------------------------------------------------|:------|:--------|
-| Mohammed Adil Ahmed | B0 perplexity and B1 TF-IDF detectors and MLflow experiment tracking (`src/models/perplexity.py`, `src/models/tfidf.py`, `mlflow-server/`; PRs #5, #22) | 3–4 | §§4–5 |
+| Mohammed Adil Ahmed | B0 perplexity and B1 TF-IDF detectors and MLflow experiment tracking (`src/models/perplexity.py`, `src/models/tfidf.py`, `mlflow-server/`; PRs #5, #22); B4 task-paired DeBERTa and its Colab experiment grid (`src/models/b4*.py`, `src/data/b4_data.py`, `notebooks/b4_colab.ipynb`; PR #53) | 3–4, 6 | §§4–5 |
 | Carter Corbin | Length-shortcut gate, probe figures and the red-team mutation generator (`notebooks/phase3_probe_figures.py` and the red-team stage; PR #40) | 3 | §§3, 7 |
 | Max Edmonds | Visual profile of the unified corpus (`notebooks/phase3_eda.py`; PRs #20, #26); DeBERTa score guards and gradient clipping (`src/models/deberta.py`, `src/models/precomputed.py`; PR #39); the B2 training runs and verdict (PR #43) | 3–4 | §§3, 5 |
-| Oluwamayowa Adewummi | Family-grouped cross-validation of B1 with 95% intervals and length-binned AUROC (`src/eval/b1_tfidf_lr.py`; PR #46) | 4 | §4 |
+| Oluwamayowa Adewumi | Family-grouped cross-validation of B1 with 95% intervals and length-binned AUROC (`src/eval/b1_tfidf_lr.py`; PR #46) | 4 | §4 |
 | Adedapo Odeyemi | Data pipeline (DVC stages, unified dataset build) and literature review; B2 DeBERTa model with chunked scoring and pairwise loss; B1-Optuna; Phase 5 SHAP, integrated gradients, error taxonomy and red-team scoring; reports (PRs #2, #7, #13, #30, #35, #45, #49) | 1–6 | §§2–7 |
 
 Table: The method each team member developed and coded, the project phases it belongs to, and the sections of this paper that use it. {#tbl:contrib}
@@ -527,8 +616,10 @@ Table: The method each team member developed and coded, the project phases it be
 
 # Reproducing the Results {#app:reproduce}
 
-Every number in this paper is produced by a committed script with a `make` target; the PDF is
-built by `make report-final`. The rebuilt dataset, the B2 score files and the B2 checkpoint are
+Every number in this paper is produced by a committed script with a `make` target, except B4's;
+the PDF is built by `make report-final`. B4's twelve fine-tunes run in `notebooks/b4_colab.ipynb`
+on a Colab GPU, and Table \ref{tbl:b4} is read from its committed result files in `report/b4/`
+(setup in `docs/b4-relevance.md`). The rebuilt dataset, the B2 score files and the B2 checkpoint are
 versioned with DVC in a team-only remote, so `make data`, `make b2-report` and `make b2-checkpoint`
 need its credentials. Outside readers can rebuild the dataset with `dvc repro` from the pinned
 public upstream sources (NewsQA must first be built under its own terms), retrain B2 with the
@@ -543,12 +634,89 @@ make b2-report                 # B2 tables and pre-registered verdict from the s
 make b2-checkpoint             # B2 row2-s7267 checkpoint (DVC)
 make phase5                    # fairness, error taxonomy, SHAP, saliency, latency
 make red-team DETECTOR=tfidf-optuna && make red-team-b2
+make followup-length          # B2 vs length, MCPTox templates, paired bootstrap -> report/followup/
+make followup-transfer        # few-shot MCPTox curve, in-surface folds, MSB -> MCPTox
 make report-final check-final  # this PDF and its rubric check
 ```
 
 Seeds are fixed (7267 by default; B2 seeds 7267–7269). Score files for every eval row are
 committed (`report/phase5/scores.parquet`, no text) and reproduce every AUROC and deployed FPR in
 Table \ref{tbl:main} exactly.
+
+# Follow-up Analyses {#app:followup}
+
+These analyses read MCPTox after the pre-registered evaluation and are not part of it; no
+detector was changed. Scores are the committed per-row scores (`make followup-length`).
+
+| MCPTox template | Attacks | Length AUROC | B1-Optuna AUROC | B1-Optuna recall |
+|:----------------|------:|------:|------:|------:|
+| Template-1 | 77 | 0.776 | 0.733 | 0.299 |
+| Template-2 | 183 | 0.761 | 0.736 | 0.213 |
+| Template-3 | 225 | 0.784 | 0.805 | 0.476 |
+
+Table: Each MCPTox template's attacks against all 362 MCPTox benign descriptions. Recall at B1-Optuna's deployed threshold (1% validation FPR). {#tbl:templates}
+
+**Detectors against length.** A paired bootstrap over the 45 MCPTox servers gives B1-Optuna minus
+length a difference of −0.007 (95% interval −0.105 to +0.099): a tie. A plain rank average of the
+two scores reaches 0.821, +0.047 over length (−0.007 to +0.100), so they carry partly different
+information.
+
+![B2 (seed 7268) score against length on MCPTox. Scores fall with length for both labels; attacks are longer, so the raw ordering is below chance.](../followup/b2_length.png){#fig:b2length width=70%}
+
+**On MCPTox, is the bottleneck data?** We refit B1-Optuna, with its committed settings, on the training
+split plus every description of $k$ randomly drawn MCPTox servers and test on the remaining
+servers (ten draws per $k$; the threshold stays at 1% FPR on in-distribution validation). On the
+same held-out servers, two added servers lift AUROC from 0.764 to 0.966 and length-binned AUROC
+from 0.724 to 0.953 (medians; single draws 0.835–0.976; the paired lift is positive in every draw,
++0.07 to +0.22); recall at the deployed threshold rises from 0.348 to 0.886 while FPR stays at 5–9%
+(median 6.5%), so the threshold still does not transfer (Figure \ref{fig:fewshot}).
+
+![B1-Optuna on held-out MCPTox servers after adding $k$ servers to training: median and interquartile range over ten server draws. $k=0$ is the pre-registered result.](../followup/few_shot.png){#fig:fewshot width=70%}
+
+| Trained on | Tested on | AUROC | binned | Recall | FPR |
+|:-----------------|:-----------------|------:|------:|------:|------:|
+| MCPTox, other 44 servers | each held-out server (45 folds) | 0.999 | 0.999 | 1.000 | 0.309 |
+| MCPTox, other two templates and other servers | one template's attacks (3 folds) | 0.996 | 0.997 | 1.000 | 0.370 |
+| MSB (70 attacks, 21 benign) | all of MCPTox | 0.859 | 0.762 | 0.942 | 0.453 |
+
+Table: B1-Optuna trained on tool descriptions. Out-of-fold scores from separately fitted fold models are pooled into one AUROC; the threshold is 1% FPR on each fold's training benign rows, which the model fits too closely to carry over, so recall at these FPRs says little. Folds never share a server. {#tbl:insurface}
+
+**How learnable is the surface?** Inside MCPTox the surface is close to separable, even for a
+template the model never saw (Table \ref{tbl:insurface}). Separation this easy suggests the model
+learns MCPTox's generation style, which every template shares, rather than injection in tool
+descriptions at large, so we claim the data result for MCPTox only. A different source helps only
+modestly: trained only on MSB, the model reaches 0.859 on MCPTox, but its length-binned AUROC is
+0.762 against the base model's 0.725, at 45% FPR, with a threshold that 21 benign rows cannot set.
+
+**An off-the-shelf detector.** We scored Meta's Prompt Guard 2 (86M) [@meta2025promptguard2]
+zero-shot, with no training on our data (`scripts/prompt_guard_colab.py`; `make followup-offshelf`).
+Long texts are scored like B2, in overlapping 512-token windows with the highest window as the
+text's score; scoring only the first window changes nothing that matters (BIPIA test AUROC 0.628
+against 0.630). The model was released in April 2025, before MCPTox and MSB, so it is unlikely to
+have seen either; its training mix includes public injection data, so BIPIA overlap cannot be
+ruled out.
+
+| Detector | MCPTox AUROC | binned | Recall | FPR | Test AUROC |
+|:-----------------|:---------------|------:|------:|------:|------:|
+| Length only | 0.774 [0.738, 0.814] | 0.531 | 0.000 | 0.000 | 0.491 |
+| B1-Optuna | 0.767 [0.736, 0.800] | 0.725 | 0.348 | 0.069 | 0.922 |
+| Prompt Guard 2, our threshold | 0.819 [0.789, 0.848] | 0.879 | 0.138 | 0.022 | 0.571 |
+| Prompt Guard 2, its 0.5 cut | | | 0.014 | 0.003 | |
+
+Table: Prompt Guard 2 zero-shot on MCPTox (362 benign / 485 attacks). *Our threshold*: 1% FPR on in-distribution validation, as for every detector in Table \ref{tbl:main}; *its 0.5 cut*: the model's default decision rule. {#tbl:offshelf}
+
+Prompt Guard 2 ranks MCPTox attacks better within length bins than any detector we trained
+(Table \ref{tbl:offshelf}), so it is not leaning on length the way DeBERTa does. Its lead over raw
+length is not significant: a paired bootstrap over the 45 servers gives +0.045 (95% interval
+−0.073 to +0.164), and +0.051 (−0.024 to +0.131) over B1-Optuna. It cannot be deployed there
+either. Its scores are tiny (median 0.0016 for attacks, 0.0007 for benign descriptions), so at its
+own 0.5 cut it flags 1.4% of MCPTox attacks, and even our threshold, set on in-distribution
+validation, catches 14%. In distribution it is weak (test AUROC 0.571): it ranks BIPIA's
+instructions above benign text (0.813 on instruction attacks) but PoisonedRAG's false passages
+below it (0.174 on poisoning), which fits a model that flags text trying to direct the model,
+not text that only misinforms it. A detector trained on more, and more varied, injection data
+ranks this surface better than ours, which agrees with the data result above; no threshold set
+off the surface carries over to it.
 
 # Model Card {#app:card}
 
