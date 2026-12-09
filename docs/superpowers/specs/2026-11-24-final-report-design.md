@@ -13,7 +13,7 @@ evaluation, interpretability, ethics). Rubric: 8–12 pages, NeurIPS/ICML format
 - **Page limit:** 8–12 pages of *main text*; references, the checklist and appendices follow and
   do not count (NeurIPS convention).
 - **Scope:** paper only; the public presentation is a later, separate step.
-- **Authors:** the five names on the earlier reports (Corbin, Edmonds, Ahmed, Adewummi, Odeyemi).
+- **Authors:** the five names on the earlier reports (Corbin, Edmonds, Ahmed, Adewumi, Odeyemi).
 
 ## Decisions (mine, stated in the design)
 - A condensed rewrite of Phases 2–5, not a concatenation. No new experiments; every number is

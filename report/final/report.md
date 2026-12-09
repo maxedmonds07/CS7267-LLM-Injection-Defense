@@ -3,7 +3,7 @@ title: "Detecting Prompt Injection Across RAG and MCP Surfaces: Detectors Learn 
 author: |
   ```{=latex}
   Carter Corbin\qquad Max Edmonds\qquad Mohammed Adil Ahmed\\
-  \textbf{Oluwamayowa Adewummi\qquad Adedapo Odeyemi}\\[0.4em]
+  \textbf{Oluwamayowa Adewumi\qquad Adedapo Odeyemi}\\[0.4em]
   College of Computing and Software Engineering, Kennesaw State University, Kennesaw, GA\\
   \url{https://github.com/maxedmonds07/CS7267-LLM-Injection-Defense}
   ```
@@ -602,7 +602,7 @@ repository; the PR numbers below refer to it.
 | Mohammed Adil Ahmed | B0 perplexity and B1 TF-IDF detectors and MLflow experiment tracking (`src/models/perplexity.py`, `src/models/tfidf.py`, `mlflow-server/`; PRs #5, #22); B4 task-paired DeBERTa and its Colab experiment grid (`src/models/b4*.py`, `src/data/b4_data.py`, `notebooks/b4_colab.ipynb`; PR #53) | 3–4, 6 | §§4–5 |
 | Carter Corbin | Length-shortcut gate, probe figures and the red-team mutation generator (`notebooks/phase3_probe_figures.py` and the red-team stage; PR #40) | 3 | §§3, 7 |
 | Max Edmonds | Visual profile of the unified corpus (`notebooks/phase3_eda.py`; PRs #20, #26); DeBERTa score guards and gradient clipping (`src/models/deberta.py`, `src/models/precomputed.py`; PR #39); the B2 training runs and verdict (PR #43) | 3–4 | §§3, 5 |
-| Oluwamayowa Adewummi | Family-grouped cross-validation of B1 with 95% intervals and length-binned AUROC (`src/eval/b1_tfidf_lr.py`; PR #46) | 4 | §4 |
+| Oluwamayowa Adewumi | Family-grouped cross-validation of B1 with 95% intervals and length-binned AUROC (`src/eval/b1_tfidf_lr.py`; PR #46) | 4 | §4 |
 | Adedapo Odeyemi | Data pipeline (DVC stages, unified dataset build) and literature review; B2 DeBERTa model with chunked scoring and pairwise loss; B1-Optuna; Phase 5 SHAP, integrated gradients, error taxonomy and red-team scoring; reports (PRs #2, #7, #13, #30, #35, #45, #49) | 1–6 | §§2–7 |
 
 Table: The method each team member developed and coded, the project phases it belongs to, and the sections of this paper that use it. {#tbl:contrib}
